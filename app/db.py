@@ -226,6 +226,7 @@ def init_db(settings: Settings) -> Path:
             "ntfy_topic": settings.ntfy_topic,
             "webhook_url": settings.webhook_url,
             "enable_coupon_feed_sync": "true" if settings.enable_coupon_feed_sync else "false",
+            "check_for_updates": "true" if settings.check_for_updates else "false",
         }
         for key, value in default_prefs.items():
             conn.execute(

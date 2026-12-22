@@ -65,6 +65,7 @@ from app.services.parser import (
 )
 from app.services.retention import cleanup_expired_files, remove_uploaded_file, safe_resolve_upload
 from app.services.scheduler import run_sync_cycle, scheduler_loop
+from app.services.update_check import check_for_updates, get_cached_update_status
 from app.sources.manual_deals import parse_deals_text
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -284,6 +285,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             health = list_source_health(conn)
             notifications = list_notifications(conn, limit=15)
             summary = get_dashboard_summary(conn, today, int(prefs["expiring_soon_days"]))
+            update_status = get_cached_update_status(conn, settings)
         ctx = {
             "request": request,
             "active_tab": "settings",
@@ -297,6 +299,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             "notifications": notifications,
             "ocr": detect_ocr_capabilities(settings),
             "auth_enabled": bool(settings.app_password or settings.api_key),
+            "update_status": update_status,
         }
         return templates.TemplateResponse(request, "settings.html", ctx)
 
@@ -335,12 +338,32 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     @app.get("/api/health")
     def api_health(request: Request):
         settings: Settings = request.app.state.settings
+        with get_conn(settings.db_path) as conn:
+            upd = get_cached_update_status(conn, settings)
         return {
             "status": "ok",
             "version": __version__,
             "today": settings.today().isoformat(),
             "ocr": detect_ocr_capabilities(settings),
+            "update_available": upd["update_available"],
+            "latest_version": upd["latest_version"],
         }
+
+    @app.get("/api/update-status", dependencies=[Depends(require_auth)])
+    def api_update_status(request: Request):
+        settings: Settings = request.app.state.settings
+        with get_conn(settings.db_path) as conn:
+            return get_cached_update_status(conn, settings)
+
+    @app.post("/api/update-check", dependencies=[Depends(require_auth)])
+    async def api_update_check(request: Request):
+        settings: Settings = request.app.state.settings
+
+        def _do_check():
+            with get_conn(settings.db_path) as conn:
+                return check_for_updates(conn, settings, force=True)
+
+        return await asyncio.to_thread(_do_check)
 
     @app.get("/api/summary", dependencies=[Depends(require_auth)])
     def api_summary(request: Request):

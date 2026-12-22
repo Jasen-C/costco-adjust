@@ -32,6 +32,7 @@ def get_prefs(conn: sqlite3.Connection, settings: Settings) -> dict[str, Any]:
         "ntfy_topic": raw.get("ntfy_topic", settings.ntfy_topic),
         "webhook_url": raw.get("webhook_url", settings.webhook_url),
         "enable_coupon_feed_sync": raw.get("enable_coupon_feed_sync", "true").lower() == "true",
+        "check_for_updates": raw.get("check_for_updates", "true" if settings.check_for_updates else "false").lower() == "true",
     }
 
 

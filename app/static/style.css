@@ -557,6 +557,20 @@ tr:last-child td { border-bottom: none; }
 }
 @media (min-width: 820px) { .toast { bottom: 24px; } }
 
+.mb-md { margin-bottom: 16px; }
+.update-banner {
+  border-color: var(--primary);
+  border-left: 4px solid var(--primary);
+  background: var(--info-soft);
+}
+.update-banner code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8em;
+  background: var(--surface);
+  padding: 2px 5px;
+  border-radius: 5px;
+}
+
 .deals-toolbar {
   display: flex;
   flex-direction: column;

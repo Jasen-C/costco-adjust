@@ -51,6 +51,10 @@ class Settings(BaseSettings):
     enable_coupon_feed_sync: bool = True
     coupon_feed_urls: str = "https://www.costcoinsider.com/feed/"
 
+    # Optional read-only update check against GitHub Releases (never downloads/executes code)
+    check_for_updates: bool = True
+    github_repo: str = "rmcf1/costco-adjust"
+
     # Upload limits
     max_upload_bytes: int = 15 * 1024 * 1024  # 15 MB
 

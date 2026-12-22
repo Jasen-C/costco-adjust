@@ -104,7 +104,7 @@ Yes, while you want to use it or let it check for new deals automatically. If yo
 Open a terminal inside the `costco-adjust` folder and run:
 * **Stop:** `docker compose down`
 * **Start again later:** `docker compose up -d`
-* **Update to a newer version:** Download and unzip the latest version over your folder (keep your `data/` folder so you do not lose receipts), then run `docker compose up -d --build`.
+* **Update to a newer version:** Costco Adjust shows a read-only **Update available** banner in **Settings** when a new release is posted (it never auto-installs code behind your back). Run **`update-docker.bat`** (Windows) or **`./update-docker.sh`** (Mac/Linux). If you installed from a ZIP file, unzip the new release over your folder (keep your `data/` folder so you do not lose receipts), then run `docker compose up -d --build`. For local `git` + Python installs, run **`./update.sh`**. Prebuilt Docker images are also published on release tags at `ghcr.io/rmcf1/costco-adjust:latest`.
 * **Completely remove:** Run `docker compose down --rmi all`, then delete the folder.
 
 </details>

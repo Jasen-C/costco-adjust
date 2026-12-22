@@ -117,3 +117,4 @@ class SettingsUpdateRequest(BaseModel):
     ntfy_topic: str = Field(default="", max_length=120)
     webhook_url: str = Field(default="", max_length=500)
     enable_coupon_feed_sync: bool = True
+    check_for_updates: bool = True

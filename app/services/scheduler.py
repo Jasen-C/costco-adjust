@@ -12,6 +12,7 @@ from app.repositories import get_prefs
 from app.services.matcher import recompute_adjustments
 from app.services.notifications import dispatch_pending_alerts, notify_sync_degraded, push_summary_webhook
 from app.services.retention import cleanup_expired_files, cleanup_orphaned_uploads
+from app.services.update_check import check_for_updates
 from app.sources.registry import run_all_sources
 
 logger = logging.getLogger(__name__)
@@ -47,12 +48,14 @@ def run_sync_cycle(settings: Settings) -> dict:
             cleaned = cleanup_expired_files(conn, settings.uploads_dir, today)
             cleaned += cleanup_orphaned_uploads(conn, settings.uploads_dir, max_age_hours=24)
             alert_stats = dispatch_pending_alerts(conn, settings, today)
+            update_status = check_for_updates(conn, settings, force=False)
             push_summary_webhook(conn, settings)
         return {
             "sources": source_stats,
             "matcher": match_stats,
             "files_cleaned": cleaned,
             "alerts": alert_stats,
+            "update": update_status,
         }
     finally:
         _SYNC_LOCK.release()

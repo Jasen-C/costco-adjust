@@ -1,6 +1,6 @@
 # Costco Adjust — User Guide & Instruction Manual
 
-**Version:** `0.3.2` · **Last updated:** `2026-12-22`
+**Version:** `0.3.3` · **Last updated:** `2026-12-22`
 
 > This is a **living document**. Anytime a feature, screen, setting, or limit is added, changed, or removed, this guide and its Change Log are updated in the same change. You can also read it anytime inside the app at **`/guide`**.
 
@@ -138,6 +138,7 @@ Manual entry and **Bulk Import (Text or CSV)** remain available as optional back
 - `APP_PASSWORD`, `API_KEY`
 - `NTFY_URL`, `NTFY_TOPIC`, `NTFY_TOKEN`, `WEBHOOK_URL`, `WEBHOOK_TOKEN`
 - `SYNC_INTERVAL_MINUTES` (`360`; `0` disables background loop), `ENABLE_COUPON_FEED_SYNC`, `COUPON_FEED_URLS`
+- `CHECK_FOR_UPDATES` (`true`; read-only daily check against GitHub Releases, never downloads or runs code)
 
 ---
 
@@ -155,7 +156,41 @@ Manual entry and **Bulk Import (Text or CSV)** remain available as optional back
 
 ---
 
-## 8. Change Log
+## 8. Updating Costco Adjust
+
+For security, **Costco Adjust never silently downloads or installs code automatically.** Instead, it runs a small read-only check against GitHub Releases once a day (you can turn this off anytime under **Settings** or with `CHECK_FOR_UPDATES=false`).
+
+When a newer version is available, **Settings** displays an **Update available** banner with a link to the release notes and the update command for your setup. Your `data/` folder (receipts, claimed savings, settings) and `.env` file are **never** touched by updates.
+
+### Docker (Mac / Linux)
+```bash
+./update-docker.sh
+```
+Or manually:
+```bash
+docker compose pull --ignore-pull-failures
+docker compose up -d --build
+```
+*(If you downloaded the ZIP without `git`, unzip the newest release over your folder while keeping your `data/` folder, then run `docker compose up -d --build`. Prebuilt images are also published on release tags at `ghcr.io/rmcf1/costco-adjust:latest`.)*
+
+### Docker Desktop (Windows)
+Double-click **`update-docker.bat`** inside the project folder (or run `docker compose up -d --build` in Command Prompt).
+
+### Local Python / `systemd` (`git` + `uv`)
+```bash
+./update.sh
+```
+This pulls fast-forward updates, updates Python packages, runs `pytest`, and automatically restarts `costco-adjust.service` if active.
+
+### Optional: Automatic Container Updates (Opt-In Only)
+If you specifically want Docker containers to update automatically, you can opt in using a standard tool like **Watchtower** pointed at `ghcr.io/rmcf1/costco-adjust:latest`. Always back up your `data/` folder first.
+
+---
+
+## 9. Change Log
+
+### `0.3.3` — 2026-12-22
+- **Safe read-only update notifications:** Added `app/services/update_check.py` (daily cached GitHub Releases/tag check, `CHECK_FOR_UPDATES` opt-out toggle, `GET /api/update-status`, `POST /api/update-check`), **Updates** panel and **Update available** banner in **Settings**, heading anchor links in `/guide`, safe one-command updaters (`update.sh`, `update-docker.sh`, `update-docker.bat`), and `.github/workflows/docker.yml` publishing prebuilt images to `ghcr.io/rmcf1/costco-adjust` on `v*` tags.
 
 ### `0.3.2` — 2026-12-22
 - **Stricter coupon name matching (PR #1, thanks to `@proofofreach`):** Rejects false positives from generic category/promo words (like "Greek yogurt" matching Chobani), checks 6 to 7 digit SKUs left in OCR titles as a constraint, requires a second matching term for short brand names like Lee, and automatically retires stale open keyword suggestions while preserving `adjusted` and `dismissed` history.

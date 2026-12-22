@@ -50,6 +50,12 @@ def _render_inline(text: str) -> str:
     return escaped
 
 
+def _slugify(heading: str) -> str:
+    clean = re.sub(r"^\d+\.\s+", "", heading.strip())
+    s = re.sub(r"[^a-z0-9\s-]", "", clean.lower()).strip()
+    return re.sub(r"[\s-]+", "-", s)
+
+
 def render_markdown_safe(md_text: str) -> str:
     """Convert common Markdown elements to clean, escaped HTML."""
     lines = md_text.splitlines()
@@ -88,15 +94,18 @@ def render_markdown_safe(md_text: str) -> str:
 
         # Headings
         if stripped.startswith("### "):
-            out.append(f"<h3>{_render_inline(stripped[4:])}</h3>")
+            txt = stripped[4:]
+            out.append(f'<h3 id="{_slugify(txt)}">{_render_inline(txt)}</h3>')
             i += 1
             continue
         if stripped.startswith("## "):
-            out.append(f"<h2>{_render_inline(stripped[3:])}</h2>")
+            txt = stripped[3:]
+            out.append(f'<h2 id="{_slugify(txt)}">{_render_inline(txt)}</h2>')
             i += 1
             continue
         if stripped.startswith("# "):
-            out.append(f"<h1>{_render_inline(stripped[2:])}</h1>")
+            txt = stripped[2:]
+            out.append(f'<h1 id="{_slugify(txt)}">{_render_inline(txt)}</h1>')
             i += 1
             continue
 

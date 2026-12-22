@@ -280,6 +280,12 @@ SUBTOTAL                           126.95`;
         document.querySelectorAll(".chip-btn").forEach((c) => c.classList.remove("active"));
         btn.classList.add("active");
         applyDealsFilter();
+      } else if (action === "check-updates") {
+        btn.disabled = true;
+        showToast("Checking GitHub for new releases…");
+        const upd = await apiJson("/api/update-check", { method: "POST" });
+        showToast(upd.message || (upd.update_available ? `Update available: v${upd.latest_version}` : "Up to date!"));
+        setTimeout(() => window.location.reload(), 700);
       } else if (action === "test-notification") {
         const res = await apiJson("/api/notifications/test", { method: "POST" });
         const first = (res.results || [])[0] || {};
@@ -516,6 +522,7 @@ SUBTOTAL                           126.95`;
             ntfy_topic: document.getElementById("set-ntfy-topic").value.trim(),
             webhook_url: document.getElementById("set-webhook-url").value.trim(),
             enable_coupon_feed_sync: document.getElementById("set-feed-sync").checked,
+            check_for_updates: document.getElementById("set-check-updates").checked,
           }),
         });
         showToast("Settings saved!");

@@ -10,7 +10,46 @@
   </div>
 </div>
 
+{% if update_status.update_available %}
+<section class="panel update-banner mb-md" role="status">
+  <div class="section-head">
+    <div>
+      <strong>Update available: v{{ update_status.latest_version }}</strong>
+      <div class="muted small">You are running v{{ update_status.current_version }}. Updates are never installed automatically.</div>
+    </div>
+    <a href="{{ update_status.release_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Release Notes ↗</a>
+  </div>
+  <div class="muted small">
+    <strong>Docker:</strong> <code>./update-docker.sh</code> (or <code>docker compose pull && docker compose up -d</code>) ·
+    <strong>Local Python:</strong> <code>./update.sh</code> (or <code>git pull --ff-only</code>)
+  </div>
+</section>
+{% endif %}
+
 <section class="panel">
+  <h2>Updates</h2>
+  <div class="kv-grid">
+    <div><span class="muted">Installed version:</span> <strong>v{{ update_status.current_version }}</strong></div>
+    <div>
+      <span class="muted">Latest known version:</span>
+      <strong>v{{ update_status.latest_version }}</strong>
+      {% if update_status.update_available %}
+        <span class="pill pill-info ml-xs">Update available</span>
+      {% elif update_status.enabled %}
+        <span class="pill pill-ok ml-xs">Up to date</span>
+      {% endif %}
+    </div>
+    <div class="muted small">{{ update_status.message }}</div>
+    <div class="muted small">{% if update_status.checked_at %}Last checked: {{ update_status.checked_at.replace('T', ' ')[:16] }}{% endif %}</div>
+  </div>
+  <div class="form-row mt-sm">
+    <button type="button" class="btn btn-ghost btn-sm" data-action="check-updates">↻ Check for Updates</button>
+    <a href="{{ update_status.release_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">View Releases ↗</a>
+    <a href="/guide#updating-costco-adjust" class="btn btn-ghost btn-sm">Update Guide</a>
+  </div>
+</section>
+
+<section class="panel mt-md">
   <h2>My Warehouses</h2>
   <div class="card-list">
     {% for wh in warehouses %}
@@ -90,6 +129,10 @@
     <label class="checkbox-field mt-sm">
       <input type="checkbox" id="set-feed-sync" {% if prefs.enable_coupon_feed_sync %}checked{% endif %} />
       <span>Enable scheduled Costco coupon-book / hot-buys RSS feed check</span>
+    </label>
+    <label class="checkbox-field mt-sm">
+      <input type="checkbox" id="set-check-updates" {% if prefs.check_for_updates %}checked{% endif %} />
+      <span>Check GitHub daily for new releases (read-only notice, never auto-installs)</span>
     </label>
 
     <div class="form-row mt-md">
