@@ -12,3 +12,7 @@ Whenever you **add, revise, rename, or remove** any of the following, you **must
 4. `app/__init__.py` `__version__` (keep the header version and Change Log in `docs/USER_GUIDE.md` matching).
 
 Always run `.venv/bin/pytest -v` before finishing — `tests/test_guide.py` automatically checks that `docs/USER_GUIDE.md` stays in sync with the app version, navigation routes, and environment settings.
+
+## GitHub Release Notes Rule (Mandatory)
+
+Whenever preparing an update, version bump, or tag to push to GitHub, **always** provide ready-to-paste GitHub Release notes in the response (title, concise summary of changes, contributor credit if applicable, and how to update) formatted in clean plain prose without em or en dashes.
