@@ -1,6 +1,6 @@
 # Costco Adjust — User Guide & Instruction Manual
 
-**Version:** `0.3.1` · **Last updated:** `2026-12-21`
+**Version:** `0.3.2` · **Last updated:** `2026-12-22`
 
 > This is a **living document**. Anytime a feature, screen, setting, or limit is added, changed, or removed, this guide and its Change Log are updated in the same change. You can also read it anytime inside the app at **`/guide`**.
 
@@ -156,6 +156,9 @@ Manual entry and **Bulk Import (Text or CSV)** remain available as optional back
 ---
 
 ## 8. Change Log
+
+### `0.3.2` — 2026-12-22
+- **Stricter coupon name matching (PR #1, thanks to `@proofofreach`):** Rejects false positives from generic category/promo words (like "Greek yogurt" matching Chobani), checks 6 to 7 digit SKUs left in OCR titles as a constraint, requires a second matching term for short brand names like Lee, and automatically retires stale open keyword suggestions while preserving `adjusted` and `dismissed` history.
 
 ### `0.3.1` — 2026-12-21
 - **Live Home Assistant dashboard webhook snapshots:** Every outbound webhook now includes `summary` + `summary_text`, and sync cycles, receipt saves, and adjustment check-offs push a silent `event: "summary_update"` snapshot so the Home Assistant **Digital Coupons** dashboard stays live without spamming phone notifications.
