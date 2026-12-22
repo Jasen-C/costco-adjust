@@ -58,18 +58,83 @@ I built this tool for my own household with a few firm rules:
 
 ## Quick Start: Download, Setup & Use
 
-### Option 1: Docker Compose *(Recommended, OCR included automatically)*
+> **Before you start:** Costco Adjust is not a website or an app store download. It runs privately on your own computer (Windows, Mac, or Linux) so your receipts never leave your home. You do not need to know how to code. The beginner setup below uses **Docker Desktop** and takes about 5 minutes the first time.
+
+### Beginner Setup (Windows, Mac, or Linux, No Coding Needed)
+
+1. **Install Docker Desktop** (free for personal use) from [docker.com/products/docker-desktop](https://www.docker.com/products/docker-desktop/). Open Docker Desktop once and wait until it says it is running.
+2. **Download Costco Adjust:**
+   * Scroll to the top of this GitHub page.
+   * Click the green **`<> Code`** button, then click **`Download ZIP`**.
+   * Unzip the downloaded file into a folder you can easily find (for example, `Documents/costco-adjust-main`).
+3. **Open a terminal inside that folder:**
+   * **Windows:** Open the unzipped folder in File Explorer, click the address bar at the top, type `cmd`, and press Enter.
+   * **Mac:** Open the **Terminal** app, type `cd ` (with a space after `cd`), drag the unzipped folder into the Terminal window, and press Enter.
+   * **Linux:** Right-click inside the unzipped folder and choose **Open in Terminal**.
+4. **Start Costco Adjust:** Paste this single command and press Enter:
+   ```bash
+   docker compose up -d --build
+   ```
+   Wait 1 to 2 minutes the first time while it downloads and sets everything up (screenshot OCR is included automatically).
+5. **Open the app:** In your web browser, go to **`http://localhost:8088`**.
+
+<details>
+<summary><strong>How do I open it on my phone?</strong></summary>
+
+1. Connect your phone to the **same home Wi-Fi** as the computer running Costco Adjust.
+2. Find your computer's local IP address:
+   * **Windows:** In Command Prompt, type `ipconfig` and look for **IPv4 Address** (for example, `192.168.1.50`).
+   * **Mac:** Open **System Settings > Wi-Fi > Details** and look for **IP Address**.
+   * **Linux:** Type `hostname -I` in a terminal and use the first address.
+3. On your phone browser, open `http://THAT-IP-ADDRESS:8088` (for example, `http://192.168.1.50:8088`).
+4. Tap **Share > Add to Home Screen** (iPhone) or **Menu > Add to Home Screen** (Android) so it opens like an app.
+
+</details>
+
+<details>
+<summary><strong>Does my computer need to stay on?</strong></summary>
+
+Yes, while you want to use it or let it check for new deals automatically. If you turn your computer off, your saved receipts stay completely safe and the app picks right back up when the computer and Docker Desktop start again. If you have an always-on computer (like a mini PC, NAS, or Raspberry Pi), running it there works best.
+
+</details>
+
+<details>
+<summary><strong>How do I stop, update, or remove it?</strong></summary>
+
+Open a terminal inside the `costco-adjust` folder and run:
+* **Stop:** `docker compose down`
+* **Start again later:** `docker compose up -d`
+* **Update to a newer version:** Download and unzip the latest version over your folder (keep your `data/` folder so you do not lose receipts), then run `docker compose up -d --build`.
+* **Completely remove:** Run `docker compose down --rmi all`, then delete the folder.
+
+</details>
+
+### First-Time Use (2 Minutes)
+
+1. Open **`Settings`** and rename `#1001 My Home Warehouse` to your local Costco. Add any second warehouse you visit too.
+2. *(Optional)* In **`Settings`**, add **`ntfy`** or a **Home Assistant webhook** and tap **Send Test Alert**.
+3. Open **`Receipts`**, upload an uncropped Costco app screenshot or PDF (or paste text), review the parsed items, and tap **Save Receipt & Check Deals**.
+4. Tap **`↻ Sync`** (or let the 6-hour scheduler run automatically) to scan the active Coupon Book and match items.
+5. Add the page to your phone's **Home Screen** so it opens like an app at the returns desk.
+
+---
+
+### Advanced Setup (Docker + `git`, or Local Python with `uv`)
+
+For developers, homelab users, and anyone who already uses `git` and the command line:
+
+#### Docker Compose with `git`
 
 ```bash
 git clone https://github.com/rmcf1/costco-adjust.git
 cd costco-adjust
-cp .env.example .env
+cp .env.example .env   # optional; defaults work without a .env file
 docker compose up -d --build
 ```
 
 Open **`http://localhost:8088`** (or `http://<your-server-ip>:8088` from your phone).
 
-### Option 2: Local Python with `uv` *(No Docker required)*
+#### Local Python with `uv` (No Docker required)
 
 ```bash
 git clone https://github.com/rmcf1/costco-adjust.git
@@ -82,14 +147,6 @@ uv venv .venv
 uv pip install -r requirements.txt
 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8088
 ```
-
-### First-Time Use (2 Minutes)
-
-1. Open **`Settings`** and rename `#1001 My Home Warehouse` to your local Costco. Add any second warehouse you visit too.
-2. *(Optional)* In **`Settings`**, add **`ntfy`** or a **Home Assistant webhook** and tap **Send Test Alert**.
-3. Open **`Receipts`**, upload an uncropped Costco app screenshot or PDF (or paste text), review the parsed items, and tap **Save Receipt & Check Deals**.
-4. Tap **`↻ Sync`** (or let the 6-hour scheduler run automatically) to scan the active Coupon Book and match items.
-5. Add the page to your phone's **Home Screen** so it opens like an app at the returns desk.
 
 ---
 
