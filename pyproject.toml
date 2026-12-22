@@ -1,0 +1,11 @@
+[project]
+name = "costco-adjust"
+version = "0.1.0"
+description = "Self-hosted Costco 30-day price adjustment tracker with receipt parsing, coupon book matching, and Home Assistant-ready notifications."
+requires-python = ">=3.11"
+readme = "README.md"
+license = { text = "MIT" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

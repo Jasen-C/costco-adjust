@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="section-head">
+  <h1>Deals & Sources</h1>
+  <button type="button" class="btn btn-primary btn-sm" data-action="sync-now">↻ Sync Feeds</button>
+</div>
+
+<section class="panel">
+  <h2>Price Source Health</h2>
+  <div class="health-grid">
+    {% for src in source_health %}
+    <div class="health-card">
+      <div class="health-top">
+        <span class="tier-tag">{{ src.tier|upper }}</span>
+        <span class="pill {% if src.status == 'ok' %}pill-ok{% elif src.status == 'degraded' %}pill-err{% elif src.status == 'experimental' %}pill-info{% else %}pill-warn{% endif %}">
+          {{ src.status }}
+        </span>
+      </div>
+      <div class="health-name">{{ src.display_name }}</div>
+      <div class="muted small">{{ src.last_message }}</div>
+      {% if src.last_run_at %}
+      <div class="muted xsmall mt-xs">Last run: {{ src.last_run_at.replace('T', ' ')[:16] }} · {{ src.items_found }} item(s)</div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="grid-2 mt-md">
+  <section class="panel">
+    <h2>Quick Add Deal</h2>
+    <form id="add-deal-form">
+      <div class="grid-2">
+        <label class="field">
+          <span>Item #</span>
+          <input type="text" id="deal-item" required placeholder="1648210" />
+        </label>
+        <label class="field">
+          <span>Source</span>
+          <select id="deal-source">
+            <option value="coupon_book">Coupon Book</option>
+            <option value="hot_buys">Hot Buys</option>
+            <option value="warehouse_api">Warehouse Markdown</option>
+            <option value="manual">In-Store Sighting</option>
+            <option value="online">Costco.com</option>
+          </select>
+        </label>
+      </div>
+      <label class="field mt-sm">
+        <span>Item Name (optional)</span>
+        <input type="text" id="deal-name" placeholder="Huggies Plus Diapers" />
+      </label>
+      <div class="grid-2 mt-sm">
+        <label class="field">
+          <span>Promo Type</span>
+          <select id="deal-promo-type">
+            <option value="amount_off">$ Off (Instant Savings)</option>
+            <option value="fixed_price">Fixed Sale Price</option>
+          </select>
+        </label>
+        <label class="field">
+          <span id="deal-amount-label">Amount Off ($)</span>
+          <input type="number" step="0.01" min="0.01" id="deal-amount" required placeholder="10.00" />
+        </label>
+      </div>
+      <label class="field mt-sm">
+        <span>Warehouse</span>
+        <select id="deal-warehouse">
+          <option value="">All (Nationwide)</option>
+          {% for wh in warehouses %}
+          <option value="{{ wh.code }}">#{{ wh.code }} {{ wh.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <div class="grid-2 mt-sm">
+        <label class="field">
+          <span>Start Date</span>
+          <input type="date" id="deal-start" required value="{{ today }}" />
+        </label>
+        <label class="field">
+          <span>End Date (optional)</span>
+          <input type="date" id="deal-end" />
+        </label>
+      </div>
+      <button type="submit" class="btn btn-primary mt-sm">Save Deal & Match</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Bulk Import (Text or CSV)</h2>
+    <p class="muted small">Paste monthly Coupon Book / Hot Buys lines — dates in headers are auto-detected.</p>
+    <form id="import-deals-form" class="mt-sm">
+      <textarea id="import-deals-text" rows="7" placeholder="Valid Dec 21, 2026 - Jan 18, 2027&#10;1648210 Huggies Plus Diapers - $10 off&#10;1290411 Charmin Ultra Soft - $6.50 off&#10;1884210 KS Paper Towels - $18.99"></textarea>
+      <div class="grid-2 mt-sm">
+        <label class="field">
+          <span>Source Tag</span>
+          <select id="import-source">
+            <option value="coupon_book">Coupon Book</option>
+            <option value="hot_buys">Hot Buys</option>
+            <option value="import">General Import</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Warehouse Scope</span>
+          <select id="import-warehouse">
+            <option value="">All (Nationwide)</option>
+            {% for wh in warehouses %}
+            <option value="{{ wh.code }}">#{{ wh.code }} {{ wh.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <button type="submit" class="btn btn-primary mt-sm">Import Deals & Match</button>
+    </form>
+  </section>
+</div>
+
+<section class="panel mt-md">
+  <div class="section-head">
+    <h2>Tracked Deals (<span id="deals-visible-count">{{ deals|length }}</span> / {{ deals|length }})</h2>
+  </div>
+  {% if deals %}
+    <div class="deals-toolbar">
+      <input type="text" id="deals-search" placeholder="Search item # or name (e.g. Huggies, 1692255)…" aria-label="Search deals" />
+      <div class="filter-chips" role="group" aria-label="Filter deals by source">
+        <button type="button" class="chip-btn active" data-action="filter-deals" data-source="all">All</button>
+        <button type="button" class="chip-btn" data-action="filter-deals" data-source="coupon_book">Coupon Book</button>
+        <button type="button" class="chip-btn" data-action="filter-deals" data-source="hot_buys">Hot Buys</button>
+        <button type="button" class="chip-btn" data-action="filter-deals" data-source="manual">Manual</button>
+        <button type="button" class="chip-btn" data-action="filter-deals" data-source="online">Online</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="deals-table">
+        <thead>
+          <tr><th>Item #</th><th>Item</th><th>Offer</th><th>Dates</th><th>Scope</th><th>Source</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for d in deals %}
+          <tr data-deal-row data-source="{{ d.source }}" data-search="{{ (d.item_number ~ ' ' ~ (d.item_name or '') ~ ' ' ~ (d.match_keywords or ''))|lower }}">
+            <td>
+              {% if d.match_mode == 'keyword' %}
+                <span class="pill pill-info">Varies</span>
+              {% else %}
+                <button type="button" class="copy-chip" data-action="copy" data-copy="{{ d.item_number }}">#{{ d.item_number }}</button>
+              {% endif %}
+            </td>
+            <td>
+              {{ d.item_name or '—' }}
+              {% if d.quantity_limit %}<span class="pill pill-info ml-xs">Limit {{ d.quantity_limit }}</span>{% endif %}
+              {% if d.source_url and d.source_url.lower().endswith(('.jpg', '.jpeg', '.png', '.webp')) %}
+                <a href="{{ d.source_url }}" target="_blank" rel="noopener noreferrer" class="small ml-xs">scan ↗</a>
+              {% endif %}
+            </td>
+            <td>
+              {% if d.promo_type == 'fixed_price' %}
+                <strong class="text-green">${{ "%.2f"|format(d.promo_price) }}</strong>
+              {% else %}
+                <strong class="text-green">${{ "%.2f"|format(d.discount_amount) }} off</strong>
+              {% endif %}
+            </td>
+            <td class="small">{{ d.promo_start }}{% if d.promo_end %} → {{ d.promo_end }}{% endif %}</td>
+            <td class="small">{% if d.warehouse_code %}#{{ d.warehouse_code }}{% else %}Nationwide{% endif %}</td>
+            <td><span class="source-tag">{{ d.source.replace('_', ' ') }}</span></td>
+            <td><button type="button" class="btn btn-danger-ghost btn-sm" data-action="delete-deal" data-id="{{ d.id }}">×</button></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted small">No deals tracked yet. Add a deal above or import a monthly coupon list.</p>
+  {% endif %}
+</section>
+{% endblock %}

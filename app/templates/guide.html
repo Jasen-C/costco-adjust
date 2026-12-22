@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="section-head">
+  <h1>User Guide</h1>
+  <span class="pill pill-info">Living Manual · v{{ version }}</span>
+</div>
+
+<article class="panel guide-prose">
+  {{ guide_html | safe }}
+</article>
+{% endblock %}

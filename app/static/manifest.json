@@ -1,0 +1,17 @@
+{
+  "name": "Costco Adjust",
+  "short_name": "Costco Adjust",
+  "description": "Track Costco 30-day price adjustments, coupon book matches, and claimed savings.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f6fa",
+  "theme_color": "#005daa",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

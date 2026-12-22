@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="section-head">
+  <h1>History & Savings</h1>
+  <a href="/api/history/export.csv" class="btn btn-ghost btn-sm">⬇ Export CSV</a>
+</div>
+
+<section class="hero-card hero-compact">
+  <div>
+    <div class="hero-label">Lifetime savings claimed</div>
+    <div class="hero-amount">${{ "%.2f"|format(summary.lifetime_saved) }}</div>
+    <div class="hero-sub">Across {{ summary.adjusted_count }} completed adjustment{{ 's' if summary.adjusted_count != 1 else '' }} · ${{ "%.2f"|format(summary.checkout_instant_savings) }} also saved at checkout (TPD)</div>
+  </div>
+</section>
+
+<section class="panel mt-md">
+  <h2>Completed Adjustments ({{ adjusted|length }})</h2>
+  {% if adjusted %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Item #</th><th>Item</th><th>Bought</th><th>Warehouse</th><th>Refund</th><th>Claimed</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for i in adjusted %}
+          <tr>
+            <td>#{{ i.item_number }}</td>
+            <td>{{ i.display_name }}</td>
+            <td class="small">{{ i.purchase_date }}</td>
+            <td class="small">{{ i.warehouse_label or '—' }}</td>
+            <td><strong class="text-green">${{ "%.2f"|format(i.actual_refund if i.actual_refund is not none else i.total_savings) }}</strong></td>
+            <td class="small">{{ (i.adjusted_at or '')[:10] }}</td>
+            <td><button type="button" class="btn btn-ghost btn-sm" data-action="adj-action" data-id="{{ i.id }}" data-status="reopen">Reopen</button></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted small">Completed price adjustments will appear here once you check them off.</p>
+  {% endif %}
+</section>
+
+{% if dismissed %}
+<section class="panel mt-md">
+  <h2>Dismissed ({{ dismissed|length }})</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Item #</th><th>Item</th><th>Potential</th><th></th></tr></thead>
+      <tbody>
+        {% for i in dismissed %}
+        <tr>
+          <td>#{{ i.item_number }}</td>
+          <td>{{ i.display_name }}</td>
+          <td>${{ "%.2f"|format(i.total_savings) }}</td>
+          <td><button type="button" class="btn btn-ghost btn-sm" data-action="adj-action" data-id="{{ i.id }}" data-status="reopen">Reopen</button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+{% if expired %}
+<section class="panel mt-md">
+  <h2>Expired ({{ expired|length }})</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Item #</th><th>Item</th><th>Missed</th><th>Window Ended</th></tr></thead>
+      <tbody>
+        {% for i in expired %}
+        <tr>
+          <td>#{{ i.item_number }}</td>
+          <td>{{ i.display_name }}</td>
+          <td>${{ "%.2f"|format(i.total_savings) }}</td>
+          <td class="small">{{ i.expires_on }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,14 @@
+# Agent & Contributor Guidelines — Costco Adjust
+
+## Living User Guide Rule (Mandatory)
+
+`docs/USER_GUIDE.md` is the single source of truth for the instruction manual and user guide (also rendered live inside the app at `/guide`).
+
+Whenever you **add, revise, rename, or remove** any of the following, you **must** update `docs/USER_GUIDE.md` in the **same change**:
+
+1. Any page, tab, or user-visible workflow (`/`, `/receipts`, `/deals`, `/history`, `/settings`, `/guide`).
+2. Any setting, default value, or `.env` variable.
+3. Any receipt ingestion method, price/promo source, notification target, or known limitation.
+4. `app/__init__.py` `__version__` (keep the header version and Change Log in `docs/USER_GUIDE.md` matching).
+
+Always run `.venv/bin/pytest -v` before finishing — `tests/test_guide.py` automatically checks that `docs/USER_GUIDE.md` stays in sync with the app version, navigation routes, and environment settings.

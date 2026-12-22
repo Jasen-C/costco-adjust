@@ -1,0 +1,14 @@
+services:
+  costco-adjust:
+    build: .
+    container_name: costco-adjust
+    restart: unless-stopped
+    ports:
+      - "8088:8088"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - DATA_DIR=/data
+    volumes:
+      - ./data:/data

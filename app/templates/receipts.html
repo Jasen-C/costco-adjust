@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="section-head">
+  <h1>Add Receipt</h1>
+  <span class="pill {% if ocr.tesseract_available or ocr.vision_enabled %}pill-ok{% else %}pill-warn{% endif %}">
+    {% if ocr.tesseract_available %}Local OCR ready{% elif ocr.vision_enabled %}Vision AI ({{ ocr.vision_provider }}){% else %}Text / PDF ready · Image OCR optional{% endif %}
+  </span>
+</div>
+
+<section class="panel">
+  <div class="tabs-inline" role="tablist">
+    <button type="button" class="tab-btn active" data-action="switch-input-tab" data-target="upload-panel">Upload File</button>
+    <button type="button" class="tab-btn" data-action="switch-input-tab" data-target="paste-panel">Paste Text</button>
+    <button type="button" class="tab-btn" data-action="switch-input-tab" data-target="manual-panel">Manual Entry</button>
+  </div>
+
+  <div id="upload-panel" class="input-tab-panel">
+    <form id="upload-receipt-form" class="upload-zone">
+      <input type="file" id="receipt-file-input" name="file" class="sr-only" accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.json,image/*" />
+      <label for="receipt-file-input" class="upload-label">
+        <span class="upload-icon">📷</span>
+        <strong id="upload-file-label">Tap to choose screenshot, photo, PDF, or JSON</strong>
+        <span class="muted small">Max 15 MB · Retention: {% if prefs.raw_file_retention_days == 0 %}delete after save{% elif prefs.raw_file_retention_days < 0 %}keep forever{% else %}{{ prefs.raw_file_retention_days }} days{% endif %}</span>
+      </label>
+      <button type="submit" class="btn btn-primary mt-sm">Parse Uploaded File</button>
+    </form>
+    {% if not ocr.tesseract_available and not ocr.vision_enabled %}
+    <p class="hint mt-sm">
+      Tip: Local Tesseract OCR isn't installed on this host yet (it is included in the Docker image). For phone screenshots today, copy the text via iOS Live Text / Google Lens and use the <strong>Paste Text</strong> tab — or run via Docker for one-tap screenshot OCR.
+    </p>
+    {% endif %}
+  </div>
+
+  <div id="paste-panel" class="input-tab-panel" hidden>
+    <form id="paste-receipt-form">
+      <label class="field-label" for="paste-receipt-text">Paste Costco app receipt or email text</label>
+      <textarea id="paste-receipt-text" rows="8" placeholder="COSTCO WHOLESALE&#10;Main Street #1001&#10;11/25/2026&#10;1648210  HUGGIES PLUS SZ 4   49.99 N"></textarea>
+      <div class="form-row mt-sm">
+        <button type="submit" class="btn btn-primary">Parse Text</button>
+        <button type="button" class="btn btn-ghost" data-action="load-sample-receipt">Load Sample Receipt</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="manual-panel" class="input-tab-panel" hidden>
+    <p class="muted small">Open the blank review editor below to type line items directly.</p>
+    <button type="button" class="btn btn-primary mt-sm" data-action="open-blank-receipt">Start Manual Receipt</button>
+  </div>
+</section>
+
+<section id="review-section" class="panel" hidden>
+  <div class="section-head">
+    <h2>Review & Confirm Receipt</h2>
+    <button type="button" class="btn btn-ghost btn-sm" data-action="close-review">Cancel</button>
+  </div>
+  <div id="review-warnings" class="warn-box" hidden></div>
+  <div id="review-dup-box" class="warn-box" hidden>
+    <div id="review-dup-text"></div>
+    <label class="checkbox-field mt-xs">
+      <input type="checkbox" id="rev-allow-dup" />
+      <span>Save anyway (this is a separate receipt)</span>
+    </label>
+  </div>
+
+  <form id="save-receipt-form">
+    <input type="hidden" id="rev-source" value="manual" />
+    <input type="hidden" id="rev-orig-file" value="" />
+    <input type="hidden" id="rev-stored-file" value="" />
+    <input type="hidden" id="rev-file-sha" value="" />
+    <input type="hidden" id="rev-raw-text" value="" />
+
+    <div class="grid-3">
+      <label class="field">
+        <span>Purchase Date</span>
+        <input type="date" id="rev-date" required value="{{ today }}" />
+      </label>
+      <label class="field">
+        <span>Channel</span>
+        <select id="rev-channel">
+          <option value="warehouse">Warehouse (in-person)</option>
+          <option value="online">Costco.com (online)</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Warehouse</span>
+        <select id="rev-warehouse">
+          <option value="">— Select warehouse —</option>
+          {% for wh in warehouses %}
+          <option value="{{ wh.id }}">#{{ wh.code }} {{ wh.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+
+    <div class="grid-2 mt-sm">
+      <label class="field">
+        <span>Receipt / Order # (optional)</span>
+        <input type="text" id="rev-number" placeholder="e.g. 21000100000002611250001" />
+      </label>
+      <label class="field">
+        <span>Notes (optional)</span>
+        <input type="text" id="rev-notes" placeholder="e.g. Diaper run" />
+      </label>
+    </div>
+
+    <div class="section-head mt-md">
+      <h3>Line Items</h3>
+      <button type="button" class="btn btn-ghost btn-sm" data-action="add-review-item">+ Add Row</button>
+    </div>
+    <div class="review-items-head" aria-hidden="true">
+      <span>Item #</span>
+      <span>Description</span>
+      <span>Qty</span>
+      <span>Unit Price</span>
+      <span>Instant Off</span>
+      <span></span>
+    </div>
+    <div id="review-items-container" class="review-items"></div>
+
+    <div class="form-row mt-md">
+      <button type="submit" class="btn btn-success">Save Receipt & Check Deals</button>
+    </div>
+  </form>
+</section>
+
+<section class="mt-lg">
+  <div class="section-head">
+    <h2>Saved Receipts ({{ receipts|length }})</h2>
+  </div>
+  {% if receipts %}
+    <div class="card-list">
+      {% for r in receipts %}
+      <details class="panel receipt-card">
+        <summary class="receipt-summary">
+          <div>
+            <strong>{{ r.purchase_date }}</strong>
+            <span class="muted">· {{ r.warehouse_label or ('Online' if r.channel == 'online' else 'Warehouse') }}</span>
+            <div class="muted small">{{ r.item_count }} item{{ 's' if r.item_count != 1 else '' }} · ${{ "%.2f"|format(r.subtotal or 0) }}{% if r.receipt_number %} · #{{ r.receipt_number }}{% endif %}</div>
+          </div>
+          <div class="receipt-badges">
+            {% if r.days_left is not none %}
+              <span class="days-badge {% if r.days_left < 0 %}expired{% elif r.days_left <= prefs.expiring_soon_days %}urgent{% endif %}">
+                {% if r.days_left < 0 %}Expired{% else %}{{ r.days_left }}d left{% endif %}
+              </span>
+            {% endif %}
+          </div>
+        </summary>
+        <div class="receipt-body">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Item #</th><th>Description</th><th>Qty</th><th>Paid</th><th>Instant Off</th><th>Net</th></tr>
+              </thead>
+              <tbody>
+                {% for it in r['items'] %}
+                <tr>
+                  <td><button type="button" class="copy-chip" data-action="copy" data-copy="{{ it.item_number }}">#{{ it.item_number }}</button></td>
+                  <td>{{ it.clean_name }}</td>
+                  <td>{{ it.qty|int if it.qty == it.qty|int else it.qty }}</td>
+                  <td>${{ "%.2f"|format(it.unit_price_paid) }}</td>
+                  <td>{% if it.instant_savings_applied > 0 %}-${{ "%.2f"|format(it.instant_savings_applied) }}{% else %}—{% endif %}</td>
+                  <td><strong>${{ "%.2f"|format(it.net_unit_price) }}</strong></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <div class="form-row mt-sm">
+            {% if r.stored_filename %}
+              <a href="/api/receipts/file/{{ r.stored_filename }}" target="_blank" class="btn btn-ghost btn-sm">View Original File</a>
+              <span class="muted small">Auto-deletes {{ r.raw_file_expires_at or 'never' }}</span>
+            {% endif %}
+            <button type="button" class="btn btn-danger-ghost btn-sm ml-auto" data-action="delete-receipt" data-id="{{ r.id }}">Delete Receipt</button>
+          </div>
+        </div>
+      </details>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-card">
+      <p class="muted">No receipts saved yet. Upload a screenshot/PDF or paste receipt text above to get started.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

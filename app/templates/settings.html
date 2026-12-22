@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="section-head">
+  <h1>Settings</h1>
+  <div class="form-row">
+    <a href="/guide" class="btn btn-ghost btn-sm">? User Guide</a>
+    <span class="pill {% if auth_enabled %}pill-ok{% else %}pill-warn{% endif %}">
+      {% if auth_enabled %}Auth enabled{% else %}LAN mode (no login){% endif %}
+    </span>
+  </div>
+</div>
+
+<section class="panel">
+  <h2>My Warehouses</h2>
+  <div class="card-list">
+    {% for wh in warehouses %}
+    <div class="wh-row">
+      <div>
+        <strong>#{{ wh.code }} {{ wh.name }}</strong>
+        {% if wh.is_primary %}<span class="pill pill-ok ml-xs">Primary</span>{% endif %}
+        <div class="muted small">{{ wh.address }}</div>
+      </div>
+      <div class="wh-actions">
+        {% if not wh.is_primary %}
+        <button type="button" class="btn btn-ghost btn-sm" data-action="set-primary-wh" data-id="{{ wh.id }}">Make Primary</button>
+        {% endif %}
+        <button type="button" class="btn btn-danger-ghost btn-sm" data-action="delete-wh" data-id="{{ wh.id }}">×</button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <form id="add-warehouse-form" class="mt-md">
+    <div class="grid-3">
+      <label class="field">
+        <span>Warehouse #</span>
+        <input type="text" id="wh-code" required placeholder="e.g. 1001" />
+      </label>
+      <label class="field">
+        <span>Label</span>
+        <input type="text" id="wh-name" required placeholder="e.g. Denver SW" />
+      </label>
+      <label class="field">
+        <span>Address (optional)</span>
+        <input type="text" id="wh-address" placeholder="Street, City, State" />
+      </label>
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm mt-sm">+ Add Warehouse</button>
+  </form>
+</section>
+
+<section class="panel mt-md">
+  <h2>Rules, Retention & Notifications</h2>
+  <form id="settings-form">
+    <div class="grid-2">
+      <label class="field">
+        <span>Price Adjustment Window (days)</span>
+        <input type="number" id="set-window" min="1" max="365" value="{{ prefs.adjustment_window_days }}" />
+      </label>
+      <label class="field">
+        <span>Minimum Savings Alert ($)</span>
+        <input type="number" step="0.01" min="0" id="set-min-savings" value="{{ "%.2f"|format(prefs.min_savings_amount) }}" />
+      </label>
+      <label class="field">
+        <span>"Expiring Soon" Threshold (days)</span>
+        <input type="number" id="set-expiring" min="1" max="30" value="{{ prefs.expiring_soon_days }}" />
+      </label>
+      <label class="field">
+        <span>Raw Receipt File Retention (days)</span>
+        <input type="number" id="set-retention" min="-1" max="3650" value="{{ prefs.raw_file_retention_days }}" />
+        <small class="muted">0 = delete after save · 45 = recommended · -1 = keep forever</small>
+      </label>
+    </div>
+
+    <h3 class="mt-md">Notifications (ntfy / Home Assistant Webhook)</h3>
+    <div class="grid-2 mt-sm">
+      <label class="field">
+        <span>ntfy Server URL (optional)</span>
+        <input type="url" id="set-ntfy-url" value="{{ prefs.ntfy_url }}" placeholder="https://ntfy.sh" />
+      </label>
+      <label class="field">
+        <span>ntfy Topic (optional)</span>
+        <input type="text" id="set-ntfy-topic" value="{{ prefs.ntfy_topic }}" placeholder="my-costco-adjust-topic" />
+      </label>
+    </div>
+    <label class="field mt-sm">
+      <span>Webhook URL (Home Assistant, Discord proxy, etc.)</span>
+      <input type="url" id="set-webhook-url" value="{{ prefs.webhook_url }}" placeholder="http://homeassistant.local/api/webhook/costco_adjust" />
+    </label>
+    <label class="checkbox-field mt-sm">
+      <input type="checkbox" id="set-feed-sync" {% if prefs.enable_coupon_feed_sync %}checked{% endif %} />
+      <span>Enable scheduled Costco coupon-book / hot-buys RSS feed check</span>
+    </label>
+
+    <div class="form-row mt-md">
+      <button type="submit" class="btn btn-primary">Save Settings</button>
+      <button type="button" class="btn btn-ghost" data-action="test-notification">Send Test Alert</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel mt-md">
+  <h2>System & OCR Status</h2>
+  <div class="kv-grid">
+    <div><span class="muted">Local Tesseract OCR:</span> <strong>{{ 'Available' if ocr.tesseract_available else 'Not installed (use Docker or Paste Text)' }}</strong></div>
+    <div><span class="muted">PDF text (pdftotext + pypdf):</span> <strong>Available</strong></div>
+    <div><span class="muted">Vision AI fallback:</span> <strong>{{ ocr.vision_provider if ocr.vision_enabled else 'Disabled (100% local)' }}</strong></div>
+    <div><span class="muted">Authentication:</span> <strong>{{ 'Enabled via .env' if auth_enabled else 'Off (set APP_PASSWORD / API_KEY for external access)' }}</strong></div>
+  </div>
+</section>
+
+<section class="panel mt-md">
+  <h2>Recent Notification Log</h2>
+  {% if notifications %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Time</th><th>Target</th><th>Status</th><th>Title</th><th>Detail</th></tr></thead>
+        <tbody>
+          {% for n in notifications %}
+          <tr>
+            <td class="small">{{ n.created_at.replace('T', ' ')[:16] }}</td>
+            <td class="small">{{ n.target }}</td>
+            <td><span class="pill {% if n.status == 'sent' %}pill-ok{% elif n.status == 'error' %}pill-err{% else %}pill-warn{% endif %}">{{ n.status }}</span></td>
+            <td class="small">{{ n.title }}</td>
+            <td class="muted small">{{ n.detail }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted small">No alerts sent yet.</p>
+  {% endif %}
+</section>
+{% endblock %}
