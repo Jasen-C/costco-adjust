@@ -21,11 +21,20 @@ from app.models import normalize_item_number
 # Common Costco receipt line endings (single-character alphanumeric tax codes like Y, N, A, B, E, F, T, 1, 2)
 _TAX_SUFFIX = r"(?:\s+[A-Z0-9])?\s*$"
 
+# Currency amount allowing optional thousands commas (e.g. 4.99, 1099.98, 1,099.98)
+_AMOUNT_PAT = r"(?:\d{1,3}(?:,\d{3})+|\d{1,6})\.\d{2}"
+
+
+def _parse_amount(raw: str) -> float:
+    return float(raw.replace(",", ""))
+
+
 # Line like:  1234567 HUGGIES PLUS 4   49.99 N
 # or:         E       782796 ***KSWTR40PK  11.97 N
+# or:         E       4899   MANDARINS      4.99 Y
 # Also accepts common OCR-confused leading item chars (OoBbIlSsGg -> digits)
 _ITEM_LINE_RE = re.compile(
-    r"^\s*(?:[EF]\s+)?(?P<item>[\dOoBbIlSsGg]{5,8})\s+(?P<desc>[A-Za-z0-9*][^\n]{1,65}?)\s+\$?(?P<price>\d{1,5}\.\d{2})(?P<minus>-?)"
+    rf"^\s*(?:[EF]\s+)?(?P<item>[\dOoBbIlSsGg]{{4,8}})\s+(?P<desc>[A-Za-z0-9*][^\n]{{1,65}}?)\s+\$?(?P<price>{_AMOUNT_PAT})(?P<minus>-?)"
     + _TAX_SUFFIX
 )
 
@@ -35,24 +44,25 @@ _OCR_DIGIT_MAP = str.maketrans("OoBbIlSsGg", "0088115599")
 def _repair_ocr_item_number(raw: str) -> str | None:
     """Fix common OCR digit confusions (O->0, B->8, I/l->1, S->5, g->9) in item tokens."""
     fixed = raw.strip().translate(_OCR_DIGIT_MAP)
-    if fixed.isdigit() and 5 <= len(fixed) <= 8:
+    if fixed.isdigit() and 4 <= len(fixed) <= 8:
         return fixed
     return None
 
 # Line with discount / TPD cross-reference:
 #   345678 /1234567        10.00-
+#   405775 / 4899           1.50-
 #   TPD/1234567             4.00-
 #   TPD/HUGGIES             5.00-
 #   0000345678 / 1234567   -10.00
 _DISCOUNT_REF_RE = re.compile(
-    r"(?:/\s*(?P<ref>\d{5,8})|\bTPD\s*/\s*(?P<tpd_label>[A-Za-z0-9]+)|INSTANT\s+SAVINGS|MFR\s+CPN).*?\$?(?P<lead>-?)(?P<amt>\d{1,5}\.\d{2})(?P<trail>-?)",
+    rf"(?:/\s*(?P<ref>\d{{4,8}})|\bTPD\s*/\s*(?P<tpd_label>[A-Za-z0-9]+)|INSTANT\s+SAVINGS|MFR\s+CPN).*?\$?(?P<lead>-?)(?P<amt>{_AMOUNT_PAT})(?P<trail>-?)",
     re.IGNORECASE,
 )
 
 # Standalone quantity multiplier line that may precede or follow an item:
 #   2 @ 12.99  25.98   OR   3 @ $9.99
 _QTY_LINE_RE = re.compile(
-    r"^\s*(?P<qty>\d{1,3})\s*@\s*\$?(?P<unit>\d{1,5}\.\d{2})(?:\s+\$?(?P<total>\d{1,6}\.\d{2}))?",
+    rf"^\s*(?P<qty>\d{{1,3}})\s*@\s*\$?(?P<unit>{_AMOUNT_PAT})(?:\s+\$?(?P<total>{_AMOUNT_PAT}))?",
     re.IGNORECASE,
 )
 
@@ -78,7 +88,7 @@ _RECEIPT_NUM_RE = re.compile(
     re.IGNORECASE,
 )
 _BARCODE_RE = re.compile(r"^\s*(\d{18,24})\s*$", re.MULTILINE)
-_SUBTOTAL_RE = re.compile(r"\bSUBTOTAL\s+\$?(\d{1,6}\.\d{2})", re.IGNORECASE)
+_SUBTOTAL_RE = re.compile(rf"\bSUBTOTAL\s+\$?({_AMOUNT_PAT})", re.IGNORECASE)
 
 _IGNORE_DESC_KEYWORDS = (
     "SUBTOTAL",
@@ -199,7 +209,7 @@ def parse_receipt_text(
     subtotal: float | None = None
     sm = _SUBTOTAL_RE.search(text)
     if sm:
-        subtotal = float(sm.group(1))
+        subtotal = _parse_amount(sm.group(1))
 
     items: list[dict[str, Any]] = []
     items_by_number: dict[str, list[dict[str, Any]]] = {}
@@ -213,15 +223,15 @@ def parse_receipt_text(
             continue
 
         # Check discount/TPD/instant-savings line first (e.g. "345678 /1234567 10.00-" or "TPD/HUGGIES 5.00-")
+        # Skip receipt-wide summary lines like "INSTANT SAVINGS $9.70" (no minus sign and no item/TPD ref)
         dm = _DISCOUNT_REF_RE.search(line)
         if dm and (
             dm.group("lead") == "-"
             or dm.group("trail") == "-"
-            or "/" in line
-            or "SAVINGS" in upper
-            or "TPD/" in upper
+            or bool(dm.group("ref"))
+            or bool(dm.group("tpd_label"))
         ):
-            disc = round(float(dm.group("amt")), 2)
+            disc = round(_parse_amount(dm.group("amt")), 2)
             ref = normalize_item_number(dm.group("ref") or "")
             tpd_label = (dm.group("tpd_label") or "").strip().lower()
             target_item: dict[str, Any] | None = None
@@ -232,6 +242,11 @@ def parse_receipt_text(
                     if tpd_label in (cand["raw_description"] or "").lower():
                         target_item = cand
                         break
+            if target_item is None and ref:
+                warnings.append(
+                    f"Discount of ${disc:.2f} references item #{ref}, which was not found on the receipt."
+                )
+                continue
             if target_item is None and items:
                 target_item = items[-1]
             if target_item is not None and disc > 0:
@@ -245,7 +260,7 @@ def parse_receipt_text(
         qm = _QTY_LINE_RE.match(line)
         if qm:
             qty_val = float(qm.group("qty"))
-            unit_val = float(qm.group("unit"))
+            unit_val = _parse_amount(qm.group("unit"))
             pending_qty = (qty_val, unit_val)
             continue
 
@@ -261,7 +276,7 @@ def parse_receipt_text(
         item_num = _repair_ocr_item_number(im.group("item"))
         if not item_num:
             continue
-        raw_price = round(float(im.group("price")), 2)
+        raw_price = round(_parse_amount(im.group("price")), 2)
         is_negative = im.group("minus") == "-"
 
         if is_negative:

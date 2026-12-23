@@ -123,3 +123,108 @@ def test_parse_warns_on_subtotal_mismatch():
     parsed = parse_receipt_text(text, WAREHOUSES, fallback_date=date(2026, 12, 21))
     assert len(parsed["items"]) == 1
     assert any("subtotal is $79.98" in w for w in parsed["warnings"])
+
+
+def test_parse_comma_amounts_and_summary_instant_savings():
+    text = """
+    COSTCO WHOLESALE #1001
+    11/27/2026
+    E\t1169942\tGINGER BEER\t16.49 Y
+    398961\t/1169942\t5.00-
+    2 @ 549.99
+    1947788\tTABLET PRO\t1,099.98 Y
+    401861\t/ 1947788\t400.00-
+    1999999\tMONITOR 27IN\t300.00 Y
+    E\t1503826\tOAT MILK\t13.39 Y
+    395569\t/1503826\t5.00-
+    SUBTOTAL\t1,019.86
+    INSTANT SAVINGS\t$410.00
+    """
+    parsed = parse_receipt_text(text, WAREHOUSES, fallback_date=date(2026, 12, 21))
+    assert parsed["subtotal"] == 1019.86
+    assert parsed["warnings"] == []
+    assert len(parsed["items"]) == 4
+
+    ginger_beer = parsed["items"][0]
+    assert ginger_beer["item_number"] == "1169942"
+    assert ginger_beer["instant_savings_applied"] == 5.00
+
+    tablet = parsed["items"][1]
+    assert tablet["item_number"] == "1947788"
+    assert tablet["qty"] == 2.0
+    assert tablet["unit_price_paid"] == 549.99
+    assert tablet["instant_savings_applied"] == 200.00
+
+    oat_milk = parsed["items"][3]
+    assert oat_milk["item_number"] == "1503826"
+    assert oat_milk["instant_savings_applied"] == 5.00
+
+
+def test_parse_four_digit_item_and_discount_ref():
+    text = """
+    COSTCO WHOLESALE #1001
+    12/12/2026
+    2 @ 16.49
+    1714849\tCAT LITTER\t32.98 Y
+    398901\t/1714849\t8.20-
+    E\t164950\tKS PEPPERCORNS\t6.89 Y
+    E\t4899\tMANDARINS\t4.99 Y
+    405775\t/ 4899\t1.50-
+    E\t178578\tSPKLG CIDER\t11.99 Y
+    SUBTOTAL\t47.15
+    INSTANT SAVINGS\t$9.70
+    """
+    parsed = parse_receipt_text(text, WAREHOUSES, fallback_date=date(2026, 12, 21))
+    assert parsed["subtotal"] == 47.15
+    assert parsed["warnings"] == []
+    assert len(parsed["items"]) == 4
+
+    cat_litter = parsed["items"][0]
+    assert cat_litter["qty"] == 2.0
+    assert cat_litter["unit_price_paid"] == 16.49
+    assert cat_litter["instant_savings_applied"] == 4.10
+
+    mandarins = parsed["items"][2]
+    assert mandarins["item_number"] == "4899"
+    assert mandarins["unit_price_paid"] == 4.99
+    assert mandarins["instant_savings_applied"] == 1.50
+
+    # Summary "INSTANT SAVINGS $9.70" must not be subtracted from the last item
+    cider = parsed["items"][3]
+    assert cider["item_number"] == "178578"
+    assert cider["instant_savings_applied"] == 0.0
+
+
+def test_parse_comma_qty_discount_and_item_level_instant_savings():
+    text = """
+    COSTCO WHOLESALE #1001
+    12/15/2026
+    2 @ 1,200.00 2,400.00
+    1111222\tOLED TV\t2,400.00 Y
+    999888\t/1111222\t1,000.00-
+    2222333\tCOFFEE BEANS\t19.99 N
+    INSTANT SAVINGS\t5.00-
+    SUBTOTAL\t1,414.99
+    """
+    parsed = parse_receipt_text(text, WAREHOUSES, fallback_date=date(2026, 12, 21))
+    assert parsed["subtotal"] == 1414.99
+    assert parsed["warnings"] == []
+    assert len(parsed["items"]) == 2
+    assert parsed["items"][0]["qty"] == 2.0
+    assert parsed["items"][0]["unit_price_paid"] == 1200.00
+    assert parsed["items"][0]["instant_savings_applied"] == 500.00
+    assert parsed["items"][1]["instant_savings_applied"] == 5.00
+
+
+def test_parse_unmatched_discount_ref_warns_instead_of_clobbering_previous_item():
+    text = """
+    COSTCO WHOLESALE #1001
+    12/18/2026
+    1169942\tGINGER BEER\t16.49 Y
+    401861\t/ 9999999\t400.00-
+    SUBTOTAL\t16.49
+    """
+    parsed = parse_receipt_text(text, WAREHOUSES, fallback_date=date(2026, 12, 21))
+    assert len(parsed["items"]) == 1
+    assert parsed["items"][0]["instant_savings_applied"] == 0.0
+    assert any("9999999" in w for w in parsed["warnings"])
